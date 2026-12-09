@@ -102,12 +102,12 @@ h2{font-size:14px;color:var(--mute);font-weight:600;margin:6px 2px 0}
 .t .x{width:44px;padding:0;color:var(--mute)}
 .add{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
 .add input{flex:1 1 140px}.add .tm{flex:0 0 5.5em;text-align:center}
-details summary{cursor:pointer;color:var(--mute);font-size:14px;padding:6px 2px}
+.cs{font-weight:400;font-size:12px;margin-left:6px}
+.mine .empty{color:var(--mute);font-size:14px;padding:2px}
 </style>
   <h2>구간</h2>
   <div class="chaps" id="chaps"></div>
-  <details>
-    <summary>내 타임스탬프 추가하기</summary>
+  <h2>내 타임스탬프 <span id="cloud" class="cs"></span></h2>
     <div class="mine" id="mine"></div>
     <form class="add" id="addForm">
       <input id="tsTime" class="tm" placeholder="1:30" inputmode="numeric" autocomplete="off" aria-label="시간">
@@ -115,7 +115,6 @@ details summary{cursor:pointer;color:var(--mute);font-size:14px;padding:6px 2px}
       <button type="button" id="here">📍 지금</button>
       <button type="submit" class="on">추가</button>
     </form>
-  </details>
 </div>
 
 <script src="https://www.youtube.com/iframe_api"></script>
@@ -138,6 +137,40 @@ const parse=t=>{t=String(t).trim();if(/^\d+$/.test(t))return +t;if(!/^\d+(:\d{1,
 const fmt=s=>{s=Math.max(0,Math.floor(s||0));const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=String(s%60).padStart(2,'0');return h?`${h}:${String(m).padStart(2,'0')}:${x}`:`${m}:${x}`};
 for(const v of V){v.d=parse(v.dur);v.chs=v.ch.split('|').map(s=>{const i=s.indexOf(' ');return{t:parse(s.slice(0,i)),label:s.slice(i+1)}})}
 const SPEEDS=[1,1.25,1.5,0.75];
+
+/* 클라우드 (plan과 같은 Supabase) */
+const SB_URL='https://dadrltcnnfsuedtaaxyp.supabase.co',SB_KEY='sb_publishable_3-pIppwor5S7xl1NumRJEA_a3_RI9wX',ROOM='youtube-workout-timestamps';
+let cloud=null;try{cloud=JSON.parse(localStorage.getItem('wk_cloud'))}catch(e){}
+if(!cloud||typeof cloud.ts!=='object')cloud={kind:'wk-ts',ts:{}};
+const cs=t=>{$('#cloud').textContent=t};
+async function rpc(name,args){
+  const c=new AbortController(),tm=setTimeout(()=>c.abort(),15000);
+  try{const r=await fetch(SB_URL+'/rest/v1/rpc/'+name,{method:'POST',headers:{apikey:SB_KEY,'Content-Type':'application/json'},body:JSON.stringify(args),signal:c.signal});
+    const tx=await r.text();const d=tx?JSON.parse(tx):null;if(!r.ok)throw Error((d&&(d.code||''))+': '+(d&&d.message||tx));return d}
+  finally{clearTimeout(tm)}
+}
+let roomKey=null;
+async function key(){if(roomKey)return roomKey;const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('myplan-room-v1:'+ROOM));
+  return roomKey=[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
+function unpack(row){try{const d=JSON.parse(row.payload['myplan-data-v2']);if(d&&d.kind==='wk-ts'&&typeof d.ts==='object')return d}catch(e){}return null}
+function keep(){try{localStorage.setItem('wk_cloud',JSON.stringify(cloud))}catch(e){}if(cur)renderMine()}
+async function pull(){
+  cs('☁️ 불러오는 중…');
+  try{const row=await rpc('read_shared_planner',{p_key:await key()});const d=row&&unpack(row);if(d)cloud=d;keep();cs('☁️ 클라우드 연결됨')}
+  catch(e){cs('☁️ 연결 실패 · 이 기기에 저장된 것만 보여요')}
+}
+async function change(op){
+  op(cloud);keep();cs('☁️ 저장 중…');
+  for(let i=0;i<4;i++){
+    try{const k=await key(),row=await rpc('read_shared_planner',{p_key:k});
+      const d=(row&&unpack(row))||{kind:'wk-ts',ts:{}};op(d);
+      await rpc('save_shared_planner',{p_key:k,p_payload:{'myplan-data-v2':JSON.stringify(d),'myplan-meals-v1':null,'myplan-habits-v1':null},p_expected:row?row.revision:0});
+      cloud=d;keep();cs('☁️ 클라우드 저장 완료');return}
+    catch(e){if(!String(e.message).includes('CONFLICT')){cs('☁️ 저장 실패 · 인터넷 연결을 확인하고 다시 해 주세요');return}}
+  }
+  cs('☁️ 저장 실패 · 다시 해 주세요');
+}
+const myTs=()=>(cur&&cloud.ts[cur.id])||[];
 let player=null,ready=false,cur=null,muted=ls.get('muted',true),spd=0,dragging=false,lastChap=-1;
 const thumb=id=>`https://i.ytimg.com/vi/${id}/mqdefault.jpg`;
 const dur=()=>(ready&&player.getDuration&&player.getDuration())||cur.d;
@@ -205,20 +238,23 @@ document.querySelectorAll('.zone').forEach(z=>{
 
 /* 내 타임스탬프 */
 function renderMine(){
-  const a=ls.get('ts_'+cur.id,[]);
-  $('#mine').innerHTML=a.map((x,i)=>`<div class="t"><button class="go" data-t="${x.t}"><b>${fmt(x.t)}</b>${esc(x.label)}</button><button class="x" data-del="${i}" aria-label="삭제">✕</button></div>`).join('');
+  const a=myTs();
+  $('#mine').innerHTML=a.length?'':'<div class="empty">아직 없어요. 영상을 보다가 “📍 지금”을 누르고 이름을 넣어 추가하세요.</div>';
+  $('#mine').innerHTML+=a.map((x,i)=>`<div class="t"><button class="go" data-t="${x.t}"><b>${fmt(x.t)}</b>${esc(x.label)}</button><button class="x" data-del="${i}" aria-label="삭제">✕</button></div>`).join('');
 }
 $('#addForm').addEventListener('submit',e=>{e.preventDefault();
   let t=parse($('#tsTime').value);if(t==null)t=Math.floor(now());
-  const a=ls.get('ts_'+cur.id,[]);a.push({t,label:$('#tsLabel').value.trim()});a.sort((x,y)=>x.t-y.t);ls.set('ts_'+cur.id,a);
-  $('#tsTime').value='';$('#tsLabel').value='';renderMine()});
+  const id=cur.id,item={t,label:$('#tsLabel').value.trim()};
+  change(d=>{const a=(d.ts[id]||[]).filter(x=>!(x.t===item.t&&x.label===item.label));a.push(item);a.sort((x,y)=>x.t-y.t);d.ts[id]=a});
+  $('#tsTime').value='';$('#tsLabel').value=''});
 
 /* 버튼 */
 document.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
   if(b.dataset.v){open(V.find(v=>v.id===b.dataset.v));return}
   if(b.dataset.t!=null){seek(+b.dataset.t);return}
-  if(b.dataset.del!=null){const a=ls.get('ts_'+cur.id,[]);a.splice(+b.dataset.del,1);ls.set('ts_'+cur.id,a);renderMine();return}
+  if(b.dataset.del!=null){const x=myTs()[+b.dataset.del],id=cur.id;if(!x)return;
+    change(d=>{d.ts[id]=(d.ts[id]||[]).filter(y=>!(y.t===x.t&&y.label===x.label))});return}
   const i=V.indexOf(cur);
   switch(b.id){
     case 'home-btn':if(ready)player.pauseVideo();show('home');break;
@@ -236,7 +272,7 @@ document.addEventListener('click',e=>{
 });
 setInterval(()=>{if(ready&&!dragging&&!$('#watch').hidden)update()},400);
 window.onYouTubeIframeAPIReady=()=>{if(cur&&!player)open(cur)};
-applyMute();show('home');
+applyMute();show('home');pull();
 }
 </script>
 </body>
