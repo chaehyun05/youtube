@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#111214">
 <title>운동 영상</title>
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#f3f4f1,#111214);--card:light-dark(#fff,#1d1f22);--card2:light-dark(#eceee9,#272a2e);--ink:light-dark(#16181a,#eef0f2);--mute:light-dark(#646a70,#9aa0a6);--acc:#ff5a1f;--line:light-dark(#dde0da,#33363a)}
+:root{color-scheme:light dark;--bg:light-dark(#f3f4f1,#111214);--card:light-dark(#fff,#1d1f22);--card2:light-dark(#e3e6df,#2a2d31);--ink:light-dark(#16181a,#eef0f2);--mute:light-dark(#646a70,#9aa0a6);--acc:#ff5a1f;--line:light-dark(#dde0da,#33363a)}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,system-ui,"Apple SD Gothic Neo",sans-serif;
   padding:max(10px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
@@ -16,166 +16,227 @@ button{font:inherit;font-size:15px;min-height:44px;padding:0 12px;border-radius:
 button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 button.on{background:var(--acc);border-color:var(--acc);color:#fff}
 input{font:inherit;font-size:16px;min-height:44px;padding:0 10px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+h1{font-size:24px;margin:6px 2px 2px}
 h2{font-size:14px;color:var(--mute);font-weight:600;margin:6px 2px 0}
+[hidden]{display:none!important}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
-<div class="wrap">
 
+<!-- 처음 화면: 운동 고르기 -->
 <style>
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+.card{display:block;padding:0;text-align:left;white-space:normal;overflow:hidden;border-radius:14px;min-height:0}
+.card img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;background:#000}
+.card .tx{padding:10px 12px 12px}
+.card b{display:block;font-size:17px}
+.card small{color:var(--mute);font-size:13px}
+.card .dur{position:relative}
+.card .dur span{position:absolute;right:8px;bottom:8px;background:rgba(0,0,0,.78);color:#fff;font-size:12px;padding:1px 6px;border-radius:5px;font-variant-numeric:tabular-nums}
+.sub{color:var(--mute);font-size:14px;margin:0 2px 4px}
+</style>
+<div class="wrap" id="home">
+  <h1>오늘 할 운동</h1>
+  <p class="sub">눌러서 시작하세요.</p>
+  <div class="grid" id="grid"></div>
+</div>
+
+<!-- 재생 화면 -->
+<style>
+.top{display:flex;gap:6px;align-items:center}
+.top b{flex:1;font-size:19px;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .vid{position:relative;aspect-ratio:16/9;background:#000;border-radius:14px;overflow:hidden}
-.vid>div,.vid iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
-.ph{display:grid;place-items:center;color:#aaa;text-align:center;padding:16px;font-size:15px}
-.now{display:flex;align-items:baseline;gap:8px;padding:0 2px}
-.now b{font-size:20px}
-.now span{color:var(--mute);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vid>#player,.vid iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.zone{position:absolute;top:0;bottom:22%;width:32%;z-index:2;display:grid;place-items:center}
+.zone.l{left:0}.zone.r{right:0}
+.zone i{font-style:normal;color:#fff;font-size:15px;font-weight:600;background:rgba(0,0,0,.45);padding:12px 16px;border-radius:40px;opacity:0;transition:opacity .25s}
+.zone.show i{opacity:1}
+.bar{position:relative;height:44px;touch-action:none;cursor:pointer;margin-top:2px}
+.segs{position:absolute;left:0;right:0;top:18px;height:8px;display:flex;gap:3px}
+.seg{position:relative;height:100%;background:var(--card2);border-radius:3px;overflow:hidden}
+.seg span{position:absolute;inset:0;background:var(--acc);transform-origin:left;transform:scaleX(0)}
+.knob{position:absolute;top:13px;left:0;width:18px;height:18px;margin-left:-9px;border-radius:50%;background:var(--acc);box-shadow:0 1px 4px rgba(0,0,0,.35);pointer-events:none}
+.tip{position:absolute;bottom:40px;transform:translateX(-50%);background:var(--ink);color:var(--bg);font-size:13px;padding:4px 8px;border-radius:8px;white-space:nowrap;pointer-events:none}
+.times{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums;margin:-6px 2px 0}
+.times #tChap{color:var(--ink);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ctl{display:flex;gap:6px;flex-wrap:wrap}
 .ctl .grow{flex:1 1 auto}
-.clock{font-variant-numeric:tabular-nums;color:var(--mute);font-size:14px;align-self:center;padding:0 4px}
 .hint{font-size:13px;color:var(--mute);margin:0 2px}
 </style>
-<div class="vid"><div id="player" class="ph">아래에서 운동 영상을 골라 주세요</div></div>
-<div class="now"><b id="nowName">—</b><span id="nowTitle"></span></div>
-<div class="ctl">
-  <button id="back">⏪ 10초</button>
-  <button id="pp" class="grow">▶ 재생</button>
-  <button id="fwd">10초 ⏩</button>
-  <button id="mute">🔇 음소거</button>
-  <button id="speed">1배속</button>
-  <span class="clock" id="clock">0:00 / 0:00</span>
-</div>
-<p class="hint" id="muteHint">다른 쪽 화면에서 소리 나는 영상을 볼 때는 이 영상을 음소거해 두세요. 그래야 둘 다 멈추지 않아요.</p>
+<div class="wrap" id="watch" hidden>
+  <div class="top">
+    <button id="home-btn">‹ 목록</button>
+    <b id="nowName"></b>
+    <button id="prevV" aria-label="이전 운동">‹</button>
+    <button id="nextV" aria-label="다음 운동">›</button>
+  </div>
+  <div class="vid">
+    <div id="player"></div>
+    <div class="zone l" data-z="-10"><i>⏪ 10초</i></div>
+    <div class="zone r" data-z="10"><i>10초 ⏩</i></div>
+  </div>
+  <div class="bar" id="bar"><div class="segs" id="segs"></div><div class="knob" id="knob"></div><div class="tip" id="tip" hidden></div></div>
+  <div class="times"><span id="tNow">0:00</span><span id="tChap"></span><span id="tDur">0:00</span></div>
+  <div class="ctl">
+    <button id="prevC" aria-label="이전 구간">⏮</button>
+    <button id="back">⏪ 10</button>
+    <button id="pp" class="grow">▶ 재생</button>
+    <button id="fwd">10 ⏩</button>
+    <button id="nextC" aria-label="다음 구간">⏭</button>
+    <button id="mute">🔇</button>
+    <button id="speed">1배</button>
+  </div>
+  <p class="hint">영상 왼쪽·오른쪽을 두 번 탭하면 10초씩 이동해요. 진행 바를 끌어서 원하는 구간으로 갈 수도 있어요.</p>
 
 <style>
-.list{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
-.wk{flex-direction:column;align-items:flex-start;justify-content:center;min-height:64px;padding:8px 12px;text-align:left;white-space:normal;gap:0}
-.wk small{color:var(--mute);font-size:12px}
-.wk.on small{color:#ffe3d6}
-</style>
-<h2>운동 고르기</h2>
-<div class="list" id="list"></div>
-
-<style>
-.ts{display:flex;flex-direction:column;gap:6px}
-.t{display:flex;gap:6px;align-items:center}
+.chaps{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;padding:2px 2px 8px;-webkit-overflow-scrolling:touch}
+.ch{flex:0 0 150px;scroll-snap-align:start;flex-direction:column;align-items:stretch;justify-content:flex-start;padding:0;white-space:normal;text-align:left;overflow:hidden;min-height:0}
+.ch div{padding:8px 10px 10px;font-size:14px;line-height:1.3}
+.ch em{display:block;font-style:normal;color:var(--acc);font-size:13px;font-variant-numeric:tabular-nums;font-weight:700;margin-bottom:2px}
+.ch.on{background:var(--card);color:var(--ink);border-color:var(--acc);box-shadow:0 0 0 2px var(--acc) inset}
+.mine{display:flex;flex-direction:column;gap:6px}
+.t{display:flex;gap:6px}
 .t .go{flex:1;justify-content:flex-start;gap:10px}
-.t .go b{font-variant-numeric:tabular-nums;color:var(--acc);min-width:3.2em;text-align:left}
-.t .go span{overflow:hidden;text-overflow:ellipsis}
+.t .go b{color:var(--acc);font-variant-numeric:tabular-nums}
 .t .x{width:44px;padding:0;color:var(--mute)}
-.add{display:flex;gap:6px;flex-wrap:wrap}
-.add input{flex:1 1 140px}
-.add .tm{flex:0 0 5.5em;text-align:center}
-.empty{color:var(--mute);font-size:14px;padding:6px 2px}
+.add{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.add input{flex:1 1 140px}.add .tm{flex:0 0 5.5em;text-align:center}
+details summary{cursor:pointer;color:var(--mute);font-size:14px;padding:6px 2px}
 </style>
-<h2>타임스탬프 <span id="tsFor"></span></h2>
-<div class="ts" id="ts"></div>
-<form class="add" id="addForm">
-  <input id="tsTime" class="tm" placeholder="1:30" inputmode="numeric" autocomplete="off" aria-label="시간">
-  <input id="tsLabel" placeholder="이름 (예: 스쿼트)" autocomplete="off" aria-label="이름">
-  <button type="button" id="here">📍 지금 위치</button>
-  <button type="submit" class="on">추가</button>
-</form>
-<p class="hint">“📍 지금 위치”를 누르면 영상의 현재 시간이 채워져요. 저장한 타임스탬프는 이 아이패드에만 남아요.</p>
-
+  <h2>구간</h2>
+  <div class="chaps" id="chaps"></div>
+  <details>
+    <summary>내 타임스탬프 추가하기</summary>
+    <div class="mine" id="mine"></div>
+    <form class="add" id="addForm">
+      <input id="tsTime" class="tm" placeholder="1:30" inputmode="numeric" autocomplete="off" aria-label="시간">
+      <input id="tsLabel" placeholder="이름" autocomplete="off" aria-label="이름">
+      <button type="button" id="here">📍 지금</button>
+      <button type="submit" class="on">추가</button>
+    </form>
+  </details>
 </div>
 
 <script src="https://www.youtube.com/iframe_api"></script>
 <script>
 {
-const VIDEOS=[
-  {name:'아침 운동',id:'J882UH5Xjjs'},
-  {name:'아침 세수 후',id:'6fOlZDib3v0'},
-  {name:'저녁 허벅지',id:'hO7FZfYkI5Y'},
-  {name:'저녁 복근',id:'ulkI_gDt2Y0'},
-  {name:'샤워 후',id:'0tB00UoOqwc'},
-  {name:'자기 전',id:'_gCbTMImxNU'},
-  {name:'추가운동',id:'v6pbcvrKoE4'},
+const V=[
+ {name:'아침 운동',id:'J882UH5Xjjs',dur:'1:25:18',ch:'00:00 전신 스트레칭|16:09 상체 순환 스트레칭|29:18 이지은 허리 운동|33:02 아령 전신 운동|48:32 3분 허벅지 운동|51:40 골반 스트레칭|1:09:40 하체 폼롤러'},
+ {name:'아침 세수 후',id:'6fOlZDib3v0',dur:'14:05',ch:'00:00 옆광대 경락 마사지|06:53 콧볼 마사지|09:36 가슴 괄사'},
+ {name:'저녁 허벅지',id:'hO7FZfYkI5Y',dur:'47:07',ch:'00:00 전신 칼소폭 (땅끄부부)|08:46 내전근 운동 (소미핏)|18:39 힙딥 운동 (소미핏)|33:47 옆 라인 운동 (이지은)|40:57 승모근 운동 (자세요정)'},
+ {name:'저녁 복근',id:'ulkI_gDt2Y0',dur:'56:56',ch:'00:00 가슴 운동|18:06 복근 운동|29:45 허리 운동|33:23 승모근 운동|39:32 종아리 스트레칭'},
+ {name:'샤워 후',id:'0tB00UoOqwc',dur:'54:54',ch:'00:00 데콜테 마사지|09:01 옆광대 경락|15:53 콧볼 마사지|18:35 가슴 괄사|23:02 승모근 운동|29:11 가슴 운동|36:36 골반 교정 운동'},
+ {name:'자기 전',id:'_gCbTMImxNU',dur:'37:39',ch:'00:00 복근 운동|05:39 허벅지 폼롤러|11:39 다리 늘리기 운동|21:16 허벅지 안쪽 운동|32:03 종아리 스트레칭'},
+ {name:'추가 운동',id:'v6pbcvrKoE4',dur:'38:00',ch:'00:00 손가락 스트레칭|12:59 상체 순환 스트레칭|26:08 발 지압 볼 마사지|32:20 두피 괄사'},
 ];
-const SPEEDS=[1,1.25,1.5,0.75];
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ls={get(k,d){try{const v=localStorage.getItem('wk_'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},
           set(k,v){try{localStorage.setItem('wk_'+k,JSON.stringify(v))}catch(e){}}};
-let player=null, ready=false, cur=null, muted=ls.get('muted',true), spd=0;
-const titles={};
+const parse=t=>{t=String(t).trim();if(/^\d+$/.test(t))return +t;if(!/^\d+(:\d{1,2}){1,2}$/.test(t))return null;return t.split(':').reduce((a,b)=>a*60+(+b),0)};
+const fmt=s=>{s=Math.max(0,Math.floor(s||0));const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=String(s%60).padStart(2,'0');return h?`${h}:${String(m).padStart(2,'0')}:${x}`:`${m}:${x}`};
+for(const v of V){v.d=parse(v.dur);v.chs=v.ch.split('|').map(s=>{const i=s.indexOf(' ');return{t:parse(s.slice(0,i)),label:s.slice(i+1)}})}
+const SPEEDS=[1,1.25,1.5,0.75];
+let player=null,ready=false,cur=null,muted=ls.get('muted',true),spd=0,dragging=false,lastChap=-1;
+const thumb=id=>`https://i.ytimg.com/vi/${id}/mqdefault.jpg`;
+const dur=()=>(ready&&player.getDuration&&player.getDuration())||cur.d;
+const now=()=>ready?player.getCurrentTime():0;
 
-const fmt=s=>{s=Math.max(0,Math.floor(s||0));const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=String(s%60).padStart(2,'0');
-  return h?`${h}:${String(m).padStart(2,'0')}:${x}`:`${m}:${x}`};
-const parse=t=>{t=String(t).trim();if(!t)return null;if(/^\d+$/.test(t))return +t;
-  if(!/^\d+(:\d{1,2}){1,2}$/.test(t))return null;return t.split(':').reduce((a,b)=>a*60+(+b),0)};
+/* 처음 화면 */
+$('#grid').innerHTML=V.map(v=>`<button class="card" data-v="${v.id}"><div class="dur"><img loading="lazy" src="${thumb(v.id)}" alt=""><span>${v.dur}</span></div>
+  <div class="tx"><b>${esc(v.name)}</b><small>${v.chs.map(c=>esc(c.label.replace(/\s*\(.*\)/,''))).join(' · ')}</small></div></button>`).join('');
+function show(w){$('#home').hidden=w!=='home';$('#watch').hidden=w!=='watch';scrollTo(0,0)}
 
-/* 목록 */
-function renderList(){
-  $('#list').innerHTML=VIDEOS.map(v=>{
-    const n=ls.get('ts_'+v.id,[]).length;
-    return `<button class="wk${cur&&cur.id===v.id?' on':''}" data-id="${v.id}">${esc(v.name)}<small>${n?`타임스탬프 ${n}개`:'　'}</small></button>`}).join('');
-}
-
-/* 플레이어 */
-function pick(v){
-  cur=v; ls.set('last',v.id);
-  $('#nowName').textContent=v.name; $('#nowTitle').textContent=titles[v.id]||'';
-  $('#tsFor').textContent='· '+v.name;
-  renderList(); renderTs(); loadTitle(v.id);
-  if(player&&ready){player.loadVideoById(v.id);applyMute();return}
-  if(player) return;
-  if(!window.YT||!YT.Player) return;
-  const el=$('#player'); el.className=''; el.textContent='';
+/* 재생 화면 */
+function open(v){
+  cur=v;lastChap=-1;ls.set('last',v.id);show('watch');
+  $('#nowName').textContent=v.name;
+  renderSegs();renderChaps();renderMine();update(0);
+  if(ready){player.loadVideoById(v.id);applyMute();return}
+  if(player||!window.YT||!YT.Player) return;
   player=new YT.Player('player',{videoId:v.id,playerVars:{playsinline:1,rel:0},
-    events:{onReady:()=>{ready=true;if(cur.id!==v.id)player.loadVideoById(cur.id);applyMute();applySpeed()},
-            onStateChange:e=>{$('#pp').textContent=e.data===1?'❚❚ 일시정지':'▶ 재생';if(e.data===1)applySpeed()},
-            onError:()=>{$('#nowTitle').textContent='이 영상은 다른 사이트에서 재생할 수 없게 막혀 있어요. 유튜브에서 직접 열어 주세요.'}}});
+    events:{onReady:()=>{ready=true;if(player.getVideoData().video_id!==cur.id)player.loadVideoById(cur.id);applyMute();applySpeed();player.playVideo()},
+            onStateChange:e=>{$('#pp').textContent=e.data===1?'❚❚ 일시정지':'▶ 재생';if(e.data===1)applySpeed()}}});
 }
-async function loadTitle(id){
-  if(titles[id]) return;
-  try{const r=await fetch('https://www.youtube.com/oembed?format=json&url='+encodeURIComponent('https://www.youtube.com/watch?v='+id));
-    if(r.ok){titles[id]=(await r.json()).title;if(cur&&cur.id===id)$('#nowTitle').textContent=titles[id]}}catch(e){}
+function chapIdx(t){let i=0;cur.chs.forEach((c,j)=>{if(t>=c.t)i=j});return i}
+function chapEnd(i){return i+1<cur.chs.length?cur.chs[i+1].t:dur()}
+function renderSegs(){
+  $('#segs').innerHTML=cur.chs.map((c,i)=>`<div class="seg" style="flex:${Math.max(1,chapEnd(i)-c.t)}"><span></span></div>`).join('');
 }
-function applyMute(){
-  $('#mute').textContent=muted?'🔇 음소거':'🔊 소리 켬'; $('#mute').classList.toggle('on',!muted);
-  $('#muteHint').hidden=muted;
-  if(player&&ready) muted?player.mute():player.unMute();
+function renderChaps(){
+  $('#chaps').innerHTML=cur.chs.map((c,i)=>`<button class="ch" data-t="${c.t}" data-i="${i}"><div><em>${fmt(c.t)}</em>${esc(c.label)}</div></button>`).join('');
 }
-function applySpeed(){$('#speed').textContent=SPEEDS[spd]+'배속';if(player&&ready)player.setPlaybackRate(SPEEDS[spd])}
-const now=()=>player&&ready?player.getCurrentTime():0;
-function seek(s){if(!player||!ready)return;player.seekTo(Math.max(0,s),true);player.playVideo()}
+function update(t){
+  if(!cur) return;
+  const d=dur();t=t??now();
+  const segs=document.querySelectorAll('.seg span');
+  cur.chs.forEach((c,i)=>{if(segs[i])segs[i].style.transform=`scaleX(${Math.min(1,Math.max(0,(t-c.t)/(chapEnd(i)-c.t)))})`});
+  $('#knob').style.left=(t/d*100)+'%';
+  $('#tNow').textContent=fmt(t);$('#tDur').textContent=fmt(d);
+  const ci=chapIdx(t);$('#tChap').textContent=cur.chs[ci].label;
+  if(ci!==lastChap){lastChap=ci;document.querySelectorAll('.ch').forEach(b=>b.classList.toggle('on',+b.dataset.i===ci));
+    const on=document.querySelector('.ch.on');if(on)on.parentNode.scrollTo({left:on.offsetLeft-on.parentNode.offsetLeft-8,behavior:'smooth'})}
+}
+function seek(s){if(!ready)return;s=Math.min(Math.max(0,s),dur()-1);player.seekTo(s,true);player.playVideo();update(s)}
+function applyMute(){$('#mute').textContent=muted?'🔇':'🔊';$('#mute').classList.toggle('on',!muted);if(ready)muted?player.mute():player.unMute()}
+function applySpeed(){$('#speed').textContent=SPEEDS[spd]+'배';if(ready)player.setPlaybackRate(SPEEDS[spd])}
 
-/* 타임스탬프 */
-function getTs(){return cur?ls.get('ts_'+cur.id,[]):[]}
-function setTs(a){a.sort((x,y)=>x.t-y.t);ls.set('ts_'+cur.id,a);renderTs();renderList()}
-function renderTs(){
-  if(!cur){$('#ts').innerHTML='<div class="empty">운동을 먼저 골라 주세요.</div>';return}
-  const a=getTs();
-  $('#ts').innerHTML=a.length?a.map((x,i)=>`<div class="t"><button class="go" data-t="${x.t}"><b>${fmt(x.t)}</b><span>${esc(x.label||'')}</span></button><button class="x" data-del="${i}" aria-label="삭제">✕</button></div>`).join('')
-    :'<div class="empty">아직 없어요. 아래에서 시간과 이름을 넣어 추가해 보세요.</div>';
-}
+/* 진행 바 끌기 */
+const bar=$('#bar');
+function tAt(x){const r=bar.getBoundingClientRect();return Math.min(1,Math.max(0,(x-r.left)/r.width))*dur()}
+function move(e){const t=tAt(e.clientX),tip=$('#tip');update(t);tip.hidden=false;
+  tip.textContent=fmt(t)+' · '+cur.chs[chapIdx(t)].label;
+  const r=bar.getBoundingClientRect(),w=tip.offsetWidth/2;tip.style.left=Math.min(r.width-w,Math.max(w,e.clientX-r.left))+'px'}
+bar.addEventListener('pointerdown',e=>{dragging=true;try{bar.setPointerCapture(e.pointerId)}catch(_){}move(e)});
+bar.addEventListener('pointermove',e=>{if(dragging)move(e)});
+bar.addEventListener('pointerup',e=>{if(!dragging)return;dragging=false;$('#tip').hidden=true;seek(tAt(e.clientX))});
+bar.addEventListener('pointercancel',()=>{dragging=false;$('#tip').hidden=true});
 
-/* 이벤트 */
+/* 영상 양옆: 한 번 탭 = 재생/정지, 두 번 탭 = 10초 이동 */
+document.querySelectorAll('.zone').forEach(z=>{
+  let last=0,timer=null;
+  z.addEventListener('click',()=>{
+    const n=Date.now();
+    if(n-last<350){clearTimeout(timer);seek(now()+ +z.dataset.z);z.classList.add('show');setTimeout(()=>z.classList.remove('show'),500);last=0;return}
+    last=n;timer=setTimeout(()=>{if(ready)player.getPlayerState()===1?player.pauseVideo():player.playVideo()},360);
+  });
+});
+
+/* 내 타임스탬프 */
+function renderMine(){
+  const a=ls.get('ts_'+cur.id,[]);
+  $('#mine').innerHTML=a.map((x,i)=>`<div class="t"><button class="go" data-t="${x.t}"><b>${fmt(x.t)}</b>${esc(x.label)}</button><button class="x" data-del="${i}" aria-label="삭제">✕</button></div>`).join('');
+}
+$('#addForm').addEventListener('submit',e=>{e.preventDefault();
+  let t=parse($('#tsTime').value);if(t==null)t=Math.floor(now());
+  const a=ls.get('ts_'+cur.id,[]);a.push({t,label:$('#tsLabel').value.trim()});a.sort((x,y)=>x.t-y.t);ls.set('ts_'+cur.id,a);
+  $('#tsTime').value='';$('#tsLabel').value='';renderMine()});
+
+/* 버튼 */
 document.addEventListener('click',e=>{
-  const b=e.target.closest('button'); if(!b) return;
-  if(b.dataset.id){pick(VIDEOS.find(v=>v.id===b.dataset.id));return}
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.v){open(V.find(v=>v.id===b.dataset.v));return}
   if(b.dataset.t!=null){seek(+b.dataset.t);return}
-  if(b.dataset.del!=null){const a=getTs();a.splice(+b.dataset.del,1);setTs(a);return}
-  if(b.id==='pp'&&player&&ready){player.getPlayerState()===1?player.pauseVideo():player.playVideo()}
-  if(b.id==='back') seek(now()-10);
-  if(b.id==='fwd') seek(now()+10);
-  if(b.id==='mute'){muted=!muted;ls.set('muted',muted);applyMute()}
-  if(b.id==='speed'){spd=(spd+1)%SPEEDS.length;applySpeed()}
-  if(b.id==='here'){$('#tsTime').value=fmt(now());$('#tsLabel').focus()}
+  if(b.dataset.del!=null){const a=ls.get('ts_'+cur.id,[]);a.splice(+b.dataset.del,1);ls.set('ts_'+cur.id,a);renderMine();return}
+  const i=V.indexOf(cur);
+  switch(b.id){
+    case 'home-btn':if(ready)player.pauseVideo();show('home');break;
+    case 'prevV':open(V[(i-1+V.length)%V.length]);break;
+    case 'nextV':open(V[(i+1)%V.length]);break;
+    case 'pp':if(ready)player.getPlayerState()===1?player.pauseVideo():player.playVideo();break;
+    case 'back':seek(now()-10);break;
+    case 'fwd':seek(now()+10);break;
+    case 'prevC':{const t=now(),ci=chapIdx(t);seek(t-cur.chs[ci].t>3||ci===0?cur.chs[ci].t:cur.chs[ci-1].t);break}
+    case 'nextC':{const ci=chapIdx(now());if(ci+1<cur.chs.length)seek(cur.chs[ci+1].t);break}
+    case 'mute':muted=!muted;ls.set('muted',muted);applyMute();break;
+    case 'speed':spd=(spd+1)%SPEEDS.length;applySpeed();break;
+    case 'here':$('#tsTime').value=fmt(now());$('#tsLabel').focus();break;
+  }
 });
-$('#addForm').addEventListener('submit',e=>{
-  e.preventDefault(); if(!cur) return;
-  let t=parse($('#tsTime').value); if(t==null) t=Math.floor(now());
-  const a=getTs(); a.push({t,label:$('#tsLabel').value.trim()}); setTs(a);
-  $('#tsTime').value=''; $('#tsLabel').value='';
-});
-setInterval(()=>{if(player&&ready&&player.getDuration)$('#clock').textContent=fmt(now())+' / '+fmt(player.getDuration())},500);
-
-applyMute(); renderList(); renderTs();
-const last=VIDEOS.find(v=>v.id===ls.get('last',''));
-window.onYouTubeIframeAPIReady=()=>{if(cur)pick(cur);else if(last)pick(last)};
-if(last){cur=last;$('#nowName').textContent=last.name;$('#tsFor').textContent='· '+last.name;renderList();renderTs()}
+setInterval(()=>{if(ready&&!dragging&&!$('#watch').hidden)update()},400);
+window.onYouTubeIframeAPIReady=()=>{if(cur&&!player)open(cur)};
+applyMute();show('home');
 }
 </script>
 </body>
